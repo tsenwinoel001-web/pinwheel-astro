@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rx Recall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool: calm, clinical, quick to use between classes
+   IDEA a pharmacy vial: amber bottle body with a white Rx label you read and recall
+   PICTURE the flashcard drawn as a prescription label on a full-width amber band
+   COLOUR white ground, near-black ink, vial amber field, Rx red accent; green/red only for right/wrong
+   TYPE Barlow Condensed (label lettering) + Barlow
+   LAYOUT laptop: tabs top, amber band with stats row and big label card centred, rating buttons under it; phone: same stack, full width */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#1a1d21,#eceae6);--muted:light-dark(#5b6169,#a5aab0);--amber:light-dark(#c06d17,#7a430e);--amber2:light-dark(#a95d10,#5e330a);--label:light-dark(#fffdf8,#1d2024);--line:light-dark(#e2dccf,#363a40);--rx:light-dark(#c8102e,#ff5d70);--ok:light-dark(#1b7a4c,#5ccf94);--bad:light-dark(#c8102e,#ff6b7b);--soft:light-dark(#f6f1e8,#1a1d20)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.q,.big{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em;line-height:1.05}
+h2{font-size:clamp(28px,4vw,40px);margin:0 0 6px}
+h3{font-size:22px;margin:0 0 8px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--label);padding:8px 16px;font-weight:600}
+button:hover{border-color:var(--ink)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid var(--rx);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{border:1.5px solid var(--line);background:var(--label);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo h1{font-size:30px;margin:0}
+.rxm{font-family:"Barlow Condensed";font-weight:700;color:var(--rx);font-size:30px;line-height:1}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:var(--muted);text-decoration:none;font-weight:600;padding:10px 12px;border-radius:8px}
+nav a[aria-current=page]{color:var(--ink);background:var(--soft);box-shadow:inset 0 -3px 0 var(--rx)}
+.view{display:none}
+.view.on{display:block}
+.vial{background:linear-gradient(90deg,var(--amber2),var(--amber) 18%,var(--amber) 82%,var(--amber2));color:#fff8ee}
+.vial .wrap{max-width:760px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:10px;margin-bottom:14px}
+.stat b{display:block;font:700 clamp(28px,5vw,40px)/1 "Barlow Condensed"}
+.stat span{font-size:14px;opacity:.9}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.ctl select{width:auto;flex:1 1 12em;background:rgba(255,255,255,.14);color:#fff8ee;border-color:rgba(255,255,255,.35)}
+.ctl select option{color:#1a1d21}
+.ctl button{background:rgba(255,255,255,.14);color:#fff8ee;border-color:rgba(255,255,255,.35)}
+.card{background:var(--label);color:var(--ink);border-radius:14px;padding:0 0 22px;box-shadow:0 2px 0 rgba(0,0,0,.18),0 18px 30px -18px rgba(0,0,0,.5);min-height:340px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card::before,.card::after{content:"";position:absolute;left:0;right:0;height:6px;background:radial-gradient(circle at 6px 0,transparent 4px,var(--label) 4.5px) 0 0/12px 6px}
+.card::before{top:-1px;transform:scaleY(-1)}
+.card::after{bottom:-1px}
+.lt{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:2px solid var(--rx);font-size:14px;color:var(--muted)}
+.lt .rxm{font-size:34px}
+.lt .tag{margin-left:auto;white-space:nowrap;border:1.5px solid var(--line);border-radius:999px;padding:2px 10px}
+.cb{padding:22px 22px 0;flex:1;display:flex;flex-direction:column}
+.q{font-size:clamp(40px,8vw,64px);font-weight:700;overflow-wrap:anywhere;margin:6px 0}
+.hint{color:var(--muted);margin-bottom:18px}
+.ans{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;border-top:1px dashed var(--line);padding-top:16px;margin-bottom:6px}
+.ans dt{color:var(--muted);font-size:14px;padding-top:2px}
+.ans dd{margin:0;font-weight:500}
+.ans dd.pearl{color:var(--rx)}
+.flip{margin-top:auto;align-self:flex-start}
+.rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.rate button{background:#fff8ee;color:#1a1d21;border-color:transparent;display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:8px 4px}
+.rate button small{font-weight:400;font-size:13px;color:#5b6169}
+.rate[hidden]{display:none}
+.keys{font-size:13px;opacity:.85;margin-top:10px}
+.done{text-align:center;margin:auto;padding:10px}
+.done .q{font-size:44px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.qz{max-width:760px;margin:0 auto}
+.qprog{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin:14px 0 22px}
+.qprog i{display:block;height:100%;background:var(--rx);transition:width .3s}
+.qtext{font:700 clamp(28px,5vw,40px)/1.1 "Barlow Condensed";margin:0 0 18px}
+.opts{display:grid;gap:10px}
+.opts button{text-align:left;font-weight:500;padding:12px 16px;display:flex;gap:12px;align-items:center}
+.opts button kbd{font:600 14px Barlow;border:1.5px solid var(--line);border-radius:6px;padding:0 7px}
+.opts button.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--label))}
+.opts button.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--label))}
+.why{margin:16px 0;padding:14px 16px;border-left:4px solid var(--line);background:var(--soft);border-radius:0 10px 10px 0}
+.score{font:700 clamp(56px,12vw,96px)/1 "Barlow Condensed";color:var(--rx)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips button{min-height:36px;padding:4px 12px;border-radius:999px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:14px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--ink);padding:8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.g{font-weight:600;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--line)}
+.dot.l{background:var(--amber)}
+.dot.m{background:var(--ok)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,3vw,40px)}
+.panel{border:1.5px solid var(--line);border-radius:14px;padding:20px}
+.bars{display:grid;gap:12px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.track{display:flex;height:14px;border-radius:9px;overflow:hidden;background:var(--soft)}
+.track i{display:block;height:100%}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--muted);margin-top:12px}
+.big{font-size:clamp(48px,9vw,80px);font-weight:700}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.form label{display:grid;gap:4px;font-weight:600;font-size:15px}
+.form .wide{grid-column:1/-1}
+textarea{min-height:110px;font-size:14px;resize:vertical}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.msg{min-height:1.5em;font-weight:600}
+footer{padding:20px max(5vw,16px) 88px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+.pill{display:inline-block;border-radius:999px;padding:2px 12px;font-weight:600;font-size:14px;background:var(--soft);border:1.5px solid var(--line)}
+.pill.pro{background:var(--rx);border-color:var(--rx);color:#fff}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:18px 0}
+.plan{border:1.5px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.plan.best{border-color:var(--rx)}
+.plan .price{font:700 40px/1 "Barlow Condensed"}
+.plan .price small{font:500 16px Barlow;color:var(--muted)}
+.plan ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px}
+.plan button{margin-top:auto}
+.acct{max-width:760px;margin:0 auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100vw - 32px);z-index:9;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+.toast[hidden]{display:none}
+.lock{color:var(--muted)}
+footer a{color:inherit}
+.loading{padding:60px 16px;text-align:center;color:var(--muted)}
+.trackgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:18px 0}
+.trackcard{text-align:left;padding:18px;border-radius:14px;display:flex;flex-direction:column;gap:4px;min-height:120px}
+.trackcard b{font:700 26px/1.1 "Barlow Condensed"}
+.trackcard span{color:var(--muted);font-weight:400;font-size:15px}
+.trackcard[aria-pressed=true]{border-color:var(--rx);box-shadow:inset 0 0 0 1px var(--rx)}
+.step{margin-top:26px}
+.step h3{margin-bottom:10px}
+.matches{display:grid;gap:6px;margin-top:8px}
+.matches button{text-align:left;font-weight:500}
+.matches button small{color:var(--muted);font-weight:400;margin-left:6px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer}
+.chk input{width:20px;height:20px;min-height:0;margin-top:2px;flex:none;accent-color:var(--rx)}
+.chk small{display:block;color:var(--muted);font-size:13px}
+.chklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
+.ccard{display:flex;flex-direction:column;gap:6px;padding:18px;border:1.5px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;background:var(--label)}
+.ccard:hover{border-color:var(--ink)}
+.ccard b{font:700 22px/1.15 "Barlow Condensed"}
+.ccard .meta{color:var(--muted);font-size:14px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:1px 9px;white-space:nowrap;background:color-mix(in srgb,var(--rx) 12%,var(--label));color:var(--rx);border:1px solid color-mix(in srgb,var(--rx) 35%,transparent)}
+.badge.ok{background:color-mix(in srgb,var(--ok) 12%,var(--label));color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.topics{list-style:none;padding:0;margin:16px 0 0}
+.topics li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.topics .tt{font-weight:600}
+.topics .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:13px;color:var(--muted)}
+.guide{max-width:760px;margin:0 auto}
+.guide h2{margin-top:8px}
+.guide .lead{font-size:18px;color:var(--muted)}
+.gsec{margin-top:34px}
+.gsec h3{font-size:28px;margin-bottom:12px}
+.gsec p{margin:0 0 12px}
+.gsec ul{margin:0 0 12px;padding-left:20px}
+.gsec li{margin-bottom:6px}
+.blk{border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.blk b.lab{display:block;font:700 15px Barlow;margin-bottom:4px}
+.blk.like{background:color-mix(in srgb,var(--amber) 12%,var(--label));border-left:4px solid var(--amber)}
+.blk.ex{background:var(--soft);border-left:4px solid var(--ink)}
+.blk.exam{background:color-mix(in srgb,var(--rx) 8%,var(--label));border-left:4px solid var(--rx)}
+.blk.key{font-weight:600;border:1.5px dashed var(--line)}
+.t3go{text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700}
+#tabs a[hidden]{display:none}
+.toc{margin:18px 0 8px;padding:14px 18px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft)}
+.toc ol{margin:6px 0 0;padding-left:22px}
+.toc li{margin:3px 0}
+.gsec{scroll-margin-top:16px}
+.lockbox{margin-top:30px;padding:22px;border:1.5px solid var(--rx);border-radius:14px}
+.lockbox ul{color:var(--muted)}
+.gq{margin-top:22px;padding:18px;border:1.5px solid var(--line);border-radius:14px}
+.gq .qtext{font-size:22px;margin-bottom:12px}
+.crumbs{font-size:14px;color:var(--muted);margin-bottom:6px}
+.crumbs a{color:inherit}
+.helpbtn{position:fixed;right:16px;bottom:16px;z-index:8;border-radius:999px;background:var(--rx);color:#fff;border-color:var(--rx);box-shadow:0 10px 24px -10px rgba(0,0,0,.5);padding:10px 18px}
+.helpbtn:hover{border-color:var(--ink)}
+.helppanel{position:fixed;right:16px;bottom:72px;z-index:9;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 100px);overflow:auto;background:var(--label);border:1.5px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 40px -16px rgba(0,0,0,.45)}
+.helppanel[hidden]{display:none}
+.helppanel h3{margin:0 0 4px;font-size:26px}
+.helppanel textarea{min-height:120px;font-size:16px}
+.helppanel .row a{color:inherit}
+.badge.calc{background:var(--soft);color:var(--ink);border-color:var(--line)}
+@media(max-width:600px){.top{padding-block:10px}.logo h1{font-size:26px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--muted);text-align:left;flex:none}.bar{grid-template-columns:7em minmax(0,1fr) 4em}.rate{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><span class="rxm" aria-hidden="true">℞</span><h1>Rx Recall</h1></div>
+  <nav id="tabs" aria-label="Sections">
+    <a href="#courses">Courses</a><a href="#top300" id="t3Link">Top 300</a><a href="#study">Flashcards</a><a href="#quiz">Quiz</a><a href="#drugs">Drug list</a><a href="#progress">Progress</a><a href="#add">My cards</a><a href="#account" id="acctLink">Sign in</a>
+  </nav>
+</header>
+<main>
+<div class="loading" id="loading">Loading your deck…</div>
+<section id="v-study" class="view">
+  <div class="vial band"><div class="wrap">
+    <div class="stats" id="stats"></div>
+    <div class="ctl">
+      <select id="sysSel" aria-label="Topic"></select>
+      <select id="dirSel" aria-label="Card direction">
+        <option value="g">Show generic, recall brand</option>
+        <option value="b">Show brand, recall generic</option>
+      </select>
+    </div>
+    <div class="card" id="card" tabindex="0" aria-live="polite"></div>
+    <div class="rate" id="rate" hidden>
+      <button data-r="0">Again<small>now</small></button>
+      <button data-r="1">Hard<small>1 day</small></button>
+      <button data-r="2" id="rGood">Good<small></small></button>
+      <button data-r="3" id="rEasy">Easy<small></small></button>
+    </div>
+    <div class="keys">Keys: Space shows the answer, 1–4 rate it. Cards you miss come back sooner; ones you know wait longer.</div>
+  </div></div>
+</section>
+
+<section id="v-quiz" class="view band"><div class="qz" id="quiz"></div></section>
+
+<section id="v-drugs" class="view band"><div class="wrap">
+  <h2>Top drugs reference</h2>
+  <p class="muted">Every card you can study. A dot shows where you stand: grey new, amber learning, green mastered.</p>
+  <input id="search" type="search" placeholder="Search generic, brand, class or use" aria-label="Search drugs">
+  <div class="chips" id="chips"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Generic</th><th>Brand</th><th>Class</th><th>Used for</th><th>Key point</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  <p class="muted small" id="count"></p>
+</div></section>
+
+<section id="v-progress" class="view band"><div class="wrap" id="prog"></div></section>
+
+<section id="v-add" class="view band"><div class="wrap">
+  <div class="grid2">
+    <div>
+      <h2>Add your own card</h2>
+      <p class="muted">Drugs from your course, a rotation, or a lecture. They join the flashcards and quizzes.</p>
+      <form id="addForm" class="form">
+        <label>Generic name<input id="fG" required autocomplete="off"></label>
+        <label>Brand name<input id="fB" autocomplete="off"></label>
+        <label>Drug class<input id="fC" required autocomplete="off"></label>
+        <label>Topic<select id="fS"></select></label>
+        <label class="wide">Used for<input id="fU" required autocomplete="off"></label>
+        <label class="wide">Key point (side effect, counseling, monitoring)<input id="fP" autocomplete="off"></label>
+        <div class="wide row"><button class="pri" type="submit">Add card</button><span class="msg" id="addMsg"></span></div>
+      </form>
+      <h3 style="margin-top:28px">Your cards</h3>
+      <ul class="list" id="myList"></ul>
+    </div>
+    <div>
+      <h2>Share with classmates</h2>
+      <p class="muted">Copy your cards and send them to a study group. They paste them below to import.</p>
+      <div class="row"><button id="copyBtn">Copy my cards</button><span class="msg" id="copyMsg"></span></div>
+      <label for="imp" style="display:block;font-weight:600;margin:22px 0 4px">Import cards someone shared</label>
+      <textarea id="imp" placeholder="Paste shared cards here"></textarea>
+      <div class="row" style="margin-top:10px"><button id="impBtn">Import</button><span class="msg" id="impMsg"></span></div>
+    </div>
+  </div>
+</div></section>
+
+
+<section id="v-courses" class="view band"><div class="wrap" id="courses"></div></section>
+<section id="v-course" class="view band"><div class="wrap" id="course"></div></section>
+<section id="v-practice" class="view band"><div class="guide" id="practice"></div></section>
+<section id="v-exam" class="view band"><div class="guide" id="exam"></div></section>
+<section id="v-guide" class="view band"><div class="guide" id="guide"></div></section>
+<section id="v-top300" class="view band"><div class="wrap" id="t3"></div></section>
+<section id="v-account" class="view band"><div class="acct" id="acct"></div></section>
+</main>
+<button class="helpbtn" id="helpBtn" aria-expanded="false" aria-controls="helpPanel">Get help 24/7</button>
+<div class="helppanel" id="helpPanel" hidden role="dialog" aria-labelledby="helpTitle">
+  <h3 id="helpTitle">Stuck? Ask us.</h3>
+  <p class="muted small">Message us any time, day or night, about a course, a calculation, or your account. We reply by email.</p>
+  <form id="helpForm" style="display:grid;gap:10px">
+    <label for="helpMsg" class="small" style="font-weight:600">What do you need help with?</label>
+    <textarea id="helpMsg" required maxlength="3000" placeholder="Example: I don't get how to set up the alligation problem in Pharmaceutics II"></textarea>
+    <div id="helpEmailWrap"><label for="helpEmail" class="small" style="font-weight:600">Your email</label><input id="helpEmail" type="email" autocomplete="email" placeholder="you@school.edu"></div>
+    <div class="row"><button class="pri" type="submit" id="helpSend">Send message</button><button type="button" id="helpClose">Close</button></div>
+    <p class="msg small" id="helpMsgOut" role="status"></p>
+  </form>
+  <div id="helpDirect"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<footer>Study aid only. Drug facts are simplified for recall; check the current package insert or a clinical reference before using them in practice. · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const LS='rxrecall-v1',DAY=864e5,IV=[0,1,3,7,14,30,60],NEW_PER_DAY=15;
+const st={cards:{},custom:[],quiz:[],days:[],nt:{d:'',n:0},sys:'all',dir:'g'};
+try{Object.assign(st,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dk=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- server, account, sync ---------- */
+let CFG={plans:[],freeTopics:[]},SYS={},FREE=[],COUNTS={},TOTAL=0,DECK=[],PRO=false,sb=null,user=null,syncT=null;
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}if(user&&sb){clearTimeout(syncT);syncT=setTimeout(push,1500)}};
+const push=async()=>{try{await sb.from('progress').upsert({user_id:user.id,data:st,updated_at:new Date().toISOString()})}catch(e){}};
+const merge=r=>{
+  for(const [id,c] of Object.entries(r.cards||{})){const m=st.cards[id];if(c&&(!m||c.due>m.due))st.cards[id]=c}
+  st.days=[...new Set([...(st.days||[]),...(r.days||[])])].sort().slice(-400);
+  if((r.quiz||[]).length>st.quiz.length)st.quiz=r.quiz;
+  for(const c of r.custom||[])if(c&&c.id&&!st.custom.some(x=>x.id===c.id))st.custom.push(c);
+  if(!st.profile&&r.profile&&r.profile.track)st.profile=r.profile;
+};
+const pull=async()=>{try{const {data}=await sb.from('progress').select('data').eq('user_id',user.id).maybeSingle();if(data&&data.data)merge(data.data);save()}catch(e){}};
+const token=async()=>{if(!sb)return null;const {data}=await sb.auth.getSession();return data.session?.access_token||null};
+const api=async(path,opts={})=>{
+  const h={'Content-Type':'application/json'},t=await token();if(t)h.Authorization='Bearer '+t;
+  const r=await fetch('/api/'+path,{...opts,headers:h});const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j;
+};
+const loadDeck=async()=>{const d=await api('deck');DECK=d.cards;PRO=d.pro;SYS=d.systems;FREE=d.freeTopics;COUNTS=d.counts;TOTAL=d.total};
+let toastT=null;
+const toast=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},5000)};
+const money=(a,c)=>new Intl.NumberFormat(undefined,{style:'currency',currency:c.toUpperCase()}).format(a/100);
+
+const all=()=>DECK.concat(st.custom);
+const locked=k=>!PRO&&k in SYS&&!FREE.includes(k);
+const inSys=(c,k)=>k==='all'||(k==='my'?c.id.startsWith('u:'):c.s===k);
+const pool=()=>locked(st.sys)?[]:all().filter(c=>inSys(c,st.sys));
+const level=c=>{const x=st.cards[c.id];return !x?'n':x.box>=4?'m':'l'};
+const markDay=()=>{const t=dk();if(!st.days.includes(t)){st.days.push(t);st.days=st.days.slice(-400)}};
+const streak=()=>{let n=0,t=Date.now();if(!st.days.includes(dk(t)))t-=DAY;while(st.days.includes(dk(t))){n++;t-=DAY}return n};
+const ivLabel=d=>d<1?'now':d===1?'1 day':d<30?d+' days':Math.round(d/30)+' mo';
+const lockedCount=()=>Object.keys(SYS).filter(locked).reduce((n,k)=>n+(COUNTS[k]||0),0);
+const paywall=k=>`<div class="lt"><span class="rxm">℞</span><span>Rx Recall Pro</span></div><div class="cb"><div class="done"><div class="q">${esc(k?SYS[k]:'Unlock every topic')}</div><p class="muted">${k?(COUNTS[k]||0)+' drugs in this topic are part of Pro.':''} Pro opens all ${TOTAL} drugs across ${Object.keys(SYS).length} topics, with quizzes on every one.</p><div class="row" style="justify-content:center"><button class="pri" data-go="account">See plans</button></div></div></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)location.hash=b.dataset.go});
+
+/* ---------- flashcards ---------- */
+let q=[],shown=false;
+const newLeft=()=>{if(st.nt.d!==dk())st.nt={d:dk(),n:0};return Math.max(0,NEW_PER_DAY-st.nt.n)};
+const build=(extraNew=0)=>{
+  const now=Date.now(),p=pool();
+  const due=p.filter(c=>st.cards[c.id]&&st.cards[c.id].due<=now).sort((a,b)=>st.cards[a.id].due-st.cards[b.id].due);
+  const fresh=p.filter(c=>!st.cards[c.id]).slice(0,newLeft()+extraNew);
+  q=due.concat(fresh);shown=false;
+};
+const stats=()=>{
+  const p=pool(),now=Date.now();
+  const due=p.filter(c=>st.cards[c.id]&&st.cards[c.id].due<=now).length;
+  const m=p.filter(c=>level(c)==='m').length;
+  $('stats').innerHTML=[[q.length,'in this session'],[due,'due for review'],[m+' / '+p.length,'mastered'],[streak(),'day streak']].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+};
+const drawCard=()=>{
+  stats();
+  const el=$('card');
+  if(locked(st.sys)){el.innerHTML=paywall(st.sys);$('rate').hidden=true;return}
+  const c=q[0];
+  if(!c){
+    const p=pool(),next=p.map(x=>st.cards[x.id]?.due).filter(Boolean).sort((a,b)=>a-b)[0];
+    const unseen=p.filter(x=>!st.cards[x.id]).length,lc=lockedCount();
+    el.innerHTML=`<div class="lt"><span class="rxm">℞</span><span>Session complete</span></div><div class="cb"><div class="done"><div class="q">All caught up</div><p class="muted">${next?'Next review due '+esc(new Date(next).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))+'.':''} ${unseen} new card${unseen===1?'':'s'} left here.${lc?' '+lc+' more drugs unlock with Pro.':''}</p><div class="row" style="justify-content:center">${unseen?'<button class="pri" id="more">Learn 10 more</button>':''}<button data-go="quiz">Take a quiz</button>${lc?'<button data-go="account">Get Pro</button>':''}</div></div></div>`;
+    $('rate').hidden=true;
+    $('more')?.addEventListener('click',()=>{build(10);drawCard()});
+    return;
+  }
+  const x=st.cards[c.id],box=x?x.box:0,rev=st.dir==='b'&&c.b,front=rev?c.b:c.g;
+  const rows=[[rev?'Generic':'Brand',rev?c.g:(c.b||'Generic only')],['Class',c.c],['Used for',c.u],['Key point',c.p]].filter(r=>r[1]);
+  el.innerHTML=`<div class="lt"><span class="rxm">℞</span><span>${esc(SYS[c.s]||'My cards')}</span><span class="tag">${x?'Review · box '+box:'New card'}</span></div>
+  <div class="cb"><div class="q">${esc(front)}</div><div class="hint">${rev?'Generic name, class and use?':'Brand name, class and use?'}</div>
+  ${shown?`<dl class="ans">${rows.map(([k,v],i)=>`<dt>${k}</dt><dd${i===3?' class="pearl"':''}>${esc(v)}</dd>`).join('')}</dl>`:`<button class="flip pri" id="flip">Show answer</button>`}</div>`;
+  $('flip')?.addEventListener('click',flip);
+  $('rate').hidden=!shown;
+  $('rGood').querySelector('small').textContent=ivLabel(IV[Math.min(box+1,6)]);
+  $('rEasy').querySelector('small').textContent=ivLabel(IV[Math.min(box+2,6)]);
+};
+const flip=()=>{if(q[0]&&!shown){shown=true;drawCard();$('rGood').focus()}};
+const rate=r=>{
+  const c=q.shift();if(!c)return;
+  const prev=st.cards[c.id];if(!prev){newLeft();st.nt.n++}
+  let box=prev?prev.box:0,due;
+  if(r===0){box=0;due=Date.now();q.push(c)}
+  else if(r===1){box=Math.max(1,box);due=Date.now()+DAY}
+  else{box=Math.min(box+(r===3?2:1),6);due=Date.now()+IV[box]*DAY}
+  st.cards[c.id]={box,due};markDay();save();shown=false;drawCard();
+};
+$('rate').addEventListener('click',e=>{const b=e.target.closest('button');if(b)rate(+b.dataset.r)});
+document.addEventListener('keydown',e=>{
+  if(view!=='study'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key===' '&&!shown&&q[0]){e.preventDefault();flip()}
+  else if(shown&&/^[1-4]$/.test(e.key))rate(+e.key-1);
+});
+const fillSelects=()=>{
+  $('sysSel').innerHTML=`<option value="all">All ${PRO?'':'free '}topics</option>`+Object.entries(SYS).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}${locked(k)?' (Pro)':''}</option>`).join('')+`<option value="my">My cards</option>`;
+  $('fS').innerHTML=Object.entries(SYS).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  if(!(st.sys in SYS)&&st.sys!=='all'&&st.sys!=='my')st.sys='all';
+  $('sysSel').value=st.sys;$('dirSel').value=st.dir;
+  const a=$('acctLink');a.textContent=user?(PRO?'Pro account':'Account'):'Sign in';
+};
+$('sysSel').addEventListener('change',e=>{st.sys=e.target.value;save();build();drawCard()});
+$('dirSel').addEventListener('change',e=>{st.dir=e.target.value;save();drawCard()});
+
+/* ---------- quiz ---------- */
+let qz=null;
+const QT={
+  bg:{ok:c=>!!c.b,ask:c=>`What is the generic name of ${c.b}?`,val:c=>c.g},
+  gb:{ok:c=>!!c.b,ask:c=>`What is the brand name of ${c.g}?`,val:c=>c.b},
+  gc:{ok:()=>true,ask:c=>`Which class does ${c.g} belong to?`,val:c=>c.c},
+  gu:{ok:()=>true,ask:c=>`${c.g[0].toUpperCase()+c.g.slice(1)} is mainly used for…`,val:c=>c.u}
+};
+const makeQ=(c,t,p)=>{
+  const T=QT[t],right=T.val(c),seen=new Set([right]),opts=[right];
+  for(const o of shuf(p)){if(opts.length>3)break;if(o.id===c.id||!T.ok(o))continue;if((t==='gu'||t==='gc')&&o.c===c.c)continue;const v=T.val(o);if(!seen.has(v)){seen.add(v);opts.push(v)}}
+  return {c,ask:T.ask(c),right,opts:shuf(opts),pick:null};
+};
+const startQuiz=()=>{
+  let p=pool();if(p.length<5)p=all();
+  const weak=shuf(p.filter(c=>level(c)==='l')),rest=shuf(p.filter(c=>level(c)!=='l'));
+  const chosen=weak.slice(0,5).concat(rest).slice(0,10);
+  qz={i:0,score:0,qs:shuf(chosen).map(c=>{const ts=Object.keys(QT).filter(t=>QT[t].ok(c));return makeQ(c,ts[Math.floor(Math.random()*ts.length)],all())}).filter(x=>x.opts.length>=3)};
+  drawQuiz();
+};
+const drawQuiz=()=>{
+  const el=$('quiz');
+  if(!qz){
+    const last=st.quiz.slice(-1)[0];
+    el.innerHTML=`<h2>Quick quiz</h2><p class="muted">Ten mixed questions: brand and generic names, drug classes and uses. About half come from cards you are still learning, and anything you miss goes back into your flashcards.</p><p class="muted">Topic: <b>${esc(st.sys==='all'?(PRO?'All topics':'All free topics'):SYS[st.sys]||'My cards')}</b> (change it on the Flashcards tab).${last?' Last score: '+last.s+'/'+last.n+'.':''}</p>${locked(st.sys)?'<button class="pri" data-go="account">Unlock this topic</button>':'<button class="pri" id="qs">Start quiz</button>'}`;
+    $('qs')?.addEventListener('click',startQuiz);return;
+  }
+  if(qz.i>=qz.qs.length){
+    const n=qz.qs.length,missed=qz.qs.filter(x=>x.pick!==x.right);
+    el.innerHTML=`<h2>Quiz complete</h2><div class="score">${qz.score}/${n}</div><p class="muted">${qz.score===n?'Perfect run.':missed.length+' missed card'+(missed.length===1?'':'s')+' moved to the front of your flashcards.'}</p>${missed.length?`<ul class="list">${missed.map(x=>`<li><span><b>${esc(x.c.g)}</b>${x.c.b?' ('+esc(x.c.b)+')':''}: ${esc(x.right)}</span></li>`).join('')}</ul>`:''}<div class="row" style="margin-top:18px"><button class="pri" id="qa">New quiz</button><button data-go="study">Review flashcards</button></div>`;
+    $('qa').addEventListener('click',startQuiz);return;
+  }
+  const x=qz.qs[qz.i],done=x.pick!==null;
+  el.innerHTML=`<div class="row muted small"><span>Question ${qz.i+1} of ${qz.qs.length}</span><span style="margin-left:auto">Score ${qz.score}</span></div>
+  <div class="qprog"><i style="width:${qz.i/qz.qs.length*100}%"></i></div>
+  <p class="qtext">${esc(x.ask)}</p>
+  <div class="opts">${x.opts.map((o,i)=>`<button data-i="${i}" class="${done?(o===x.right?'ok':o===x.pick?'no':''):''}" ${done?'aria-disabled="true"':''}><kbd>${i+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>
+  ${done?`<div class="why"><b>${x.pick===x.right?'Correct.':'Not quite.'}</b> ${esc(x.c.g)}${x.c.b?' ('+esc(x.c.b)+')':''} is a ${esc(x.c.c.toLowerCase())} used for ${esc(x.c.u.toLowerCase())}. ${esc(x.c.p)}${x.c.p?'.':''}</div><button class="pri" id="qn">${qz.i+1<qz.qs.length?'Next question':'See results'}</button>`:''}`;
+  el.querySelectorAll('.opts button').forEach(b=>b.addEventListener('click',()=>answer(+b.dataset.i)));
+  $('qn')?.addEventListener('click',()=>{qz.i++;drawQuiz()});
+  (done?$('qn'):el.querySelector('.opts button'))?.focus();
+};
+const answer=i=>{
+  const x=qz.qs[qz.i];if(x.pick!==null)return;
+  x.pick=x.opts[i];
+  if(x.pick===x.right)qz.score++;else st.cards[x.c.id]={box:0,due:Date.now()};
+  if(qz.i+1===qz.qs.length){st.quiz.push({d:dk(),s:qz.score,n:qz.qs.length});st.quiz=st.quiz.slice(-30)}
+  markDay();save();drawQuiz();
+};
+document.addEventListener('keydown',e=>{
+  if(view!=='quiz'||!qz||qz.i>=qz.qs.length||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  const x=qz.qs[qz.i];
+  if(x.pick===null&&/^[1-4]$/.test(e.key)&&+e.key<=x.opts.length)answer(+e.key-1);
+});
+
+/* ---------- reference ---------- */
+let refSys='all';
+const drawRef=()=>{
+  const s=$('search').value.trim().toLowerCase();
+  $('chips').innerHTML=[['all','All'],...Object.entries(SYS),['my','My cards']].map(([k,v])=>`<button data-k="${esc(k)}" aria-pressed="${refSys===k}">${esc(v)}${locked(k)?' (Pro)':''}</button>`).join('');
+  if(locked(refSys)){$('tbody').innerHTML=`<tr><td colspan="5">${COUNTS[refSys]||0} drugs in ${esc(SYS[refSys])} are part of Pro. <a href="#account">See plans</a></td></tr>`;$('count').textContent='';return}
+  const rows=all().filter(c=>inSys(c,refSys)&&(!s||[c.g,c.b,c.c,c.u].join(' ').toLowerCase().includes(s)));
+  $('tbody').innerHTML=rows.map(c=>`<tr><td class="g"><span class="dot ${level(c)}"></span>${esc(c.g)}</td><td>${esc(c.b||'—')}</td><td>${esc(c.c)}</td><td>${esc(c.u)}</td><td>${esc(c.p)}</td></tr>`).join('')||`<tr><td colspan="5" class="muted">No drugs match “${esc(s)}”.</td></tr>`;
+  document.querySelectorAll('#tbody tr').forEach(tr=>[...tr.cells].forEach((td,i)=>td.dataset.l=['Generic','Brand','Class','Used for','Key point'][i]));
+  const lc=lockedCount();
+  $('count').textContent=rows.length+' drugs shown'+(lc?' · '+lc+' more with Pro':'');
+};
+$('search').addEventListener('input',drawRef);
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){refSys=b.dataset.k;drawRef()}});
+
+/* ---------- progress ---------- */
+let armed=false;
+const drawProg=()=>{
+  const a=all(),m=a.filter(c=>level(c)==='m').length,l=a.filter(c=>level(c)==='l').length;
+  const groups=Object.entries(SYS).map(([k,v])=>{const g=a.filter(c=>c.s===k);return {k,v,t:locked(k)?(COUNTS[k]||0):g.length,m:g.filter(c=>level(c)==='m').length,l:g.filter(c=>level(c)==='l').length}}).filter(g=>g.t);
+  const qs=st.quiz.slice(-8).reverse();
+  $('prog').innerHTML=`<h2>Your progress</h2><p class="muted">A card counts as mastered after you get it right on several spaced reviews (about two weeks apart).${user?' Progress syncs to your account.':' <a href="#account">Sign in</a> to keep progress on every device.'}</p>
+  <div class="grid2" style="margin-top:20px">
+    <div class="panel"><div class="row" style="align-items:baseline;gap:6px 14px"><span class="big">${m}</span><span class="muted">drugs mastered · ${l} learning</span></div>
+      <div class="bars" style="margin-top:18px">${groups.map(g=>locked(g.k)?`<div class="bar lock"><span>${esc(g.v)}</span><span class="small">Pro · <a href="#account">unlock</a></span><span class="n">${g.t}</span></div>`:`<div class="bar"><span>${esc(g.v)}</span><span class="track"><i style="width:${g.m/g.t*100}%;background:var(--ok)"></i><i style="width:${g.l/g.t*100}%;background:var(--amber)"></i></span><span class="n">${g.m}/${g.t}</span></div>`).join('')}</div>
+      <div class="legend"><span><span class="dot m"></span>Mastered</span><span><span class="dot l"></span>Learning</span><span><span class="dot"></span>Not started</span></div></div>
+    <div class="panel"><div class="row" style="align-items:baseline;gap:6px 14px"><span class="big">${streak()}</span><span class="muted">day study streak · ${st.days.length} day${st.days.length===1?'':'s'} studied</span></div>
+      <h3 style="margin-top:18px">Recent quizzes</h3>
+      ${qs.length?`<ul class="list">${qs.map(x=>`<li><span>${esc(x.d)}</span><b>${esc(x.s)}/${esc(x.n)}</b></li>`).join('')}</ul>`:`<p class="muted">No quizzes yet. <a href="#quiz">Take your first one</a>.</p>`}
+      <div class="row" style="margin-top:20px"><button id="reset">${armed?'Tap again to erase all progress':'Reset progress'}</button>${armed?'<button id="cancel">Cancel</button>':''}</div></div>
+  </div>`;
+  $('reset').addEventListener('click',()=>{if(armed){st.cards={};st.quiz=[];st.days=[];st.nt={d:'',n:0};save();armed=false;build()}else armed=true;drawProg()});
+  $('cancel')?.addEventListener('click',()=>{armed=false;drawProg()});
+};
+
+/* ---------- my cards ---------- */
+const drawMine=()=>{
+  $('myList').innerHTML=st.custom.length?st.custom.map((c,i)=>`<li><span><b>${esc(c.g)}</b>${c.b?' ('+esc(c.b)+')':''} · ${esc(c.c)}</span><button data-i="${i}" aria-label="Delete ${esc(c.g)}">Delete</button></li>`).join(''):'<li class="muted">No cards yet. Add one on the left or import a shared set.</li>';
+};
+$('myList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=st.custom.splice(+b.dataset.i,1)[0];if(c)delete st.cards[c.id];save();drawMine()});
+const addCard=o=>{
+  const g=String(o.g||'').trim();if(!g||!o.c||!o.u)return false;
+  const c={id:'u:'+g.toLowerCase(),g,b:String(o.b||'').trim(),c:String(o.c).trim(),u:String(o.u).trim(),p:String(o.p||'').trim(),s:SYS[o.s]?o.s:'my'};
+  const i=st.custom.findIndex(x=>x.id===c.id);if(i>=0)st.custom[i]=c;else st.custom.push(c);return true;
+};
+$('addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const ok=addCard({g:$('fG').value,b:$('fB').value,c:$('fC').value,u:$('fU').value,p:$('fP').value,s:$('fS').value});
+  if(ok){save();$('addMsg').textContent='Added '+$('fG').value.trim()+'.';e.target.reset();drawMine();$('fG').focus()}
+});
+$('copyBtn').addEventListener('click',async()=>{
+  if(!st.custom.length){$('copyMsg').textContent='Add a card first.';return}
+  const txt=JSON.stringify(st.custom.map(({g,b,c,u,p,s})=>({g,b,c,u,p,s})));
+  try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied '+st.custom.length+' cards.'}
+  catch(err){$('imp').value=txt;$('copyMsg').textContent='Copy blocked; the cards are in the box below to copy by hand.'}
+});
+$('impBtn').addEventListener('click',()=>{
+  let arr;try{arr=JSON.parse($('imp').value)}catch(e){$('impMsg').textContent='That doesn’t look like a shared card set.';return}
+  if(!Array.isArray(arr)){$('impMsg').textContent='That doesn’t look like a shared card set.';return}
+  const n=arr.slice(0,500).filter(o=>o&&typeof o==='object'&&addCard(o)).length;
+  save();drawMine();$('impMsg').textContent=n?'Imported '+n+' card'+(n===1?'':'s')+'.':'No valid cards found.';if(n)$('imp').value='';
+});
+
+
+/* ---------- courses, schools, guides ---------- */
+let CAT=null,SCHOOLS=null,CURR=null,ob=null,guideCache={};
+const loadCurr=async()=>{if(!CURR){try{CURR=await (await fetch('/curricula.json')).json()}catch(e){CURR={}}}return CURR};
+const crText=c=>typeof c.cr==='number'?`${c.cr} credit${c.cr===1?'':'s'}`:c.cr==='P/F'?'Pass/fail':`${esc(c.cr)} credits`;
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const loadCat=async()=>{if(!CAT)CAT=await api('catalog');return CAT};
+const loadSchools=async()=>{if(!SCHOOLS){const r=await fetch('/schools.json');SCHOOLS=await r.json()}return SCHOOLS};
+const examOf=t=>CAT.exams[t]||{name:'',source:''};
+const heavyNote=(t,x)=>{x=x||examOf(t);return `<p class="muted small"><span class="badge">Widely tested</span> marks topics in the largest areas of the official ${esc(x.name)} outline (${esc(x.source)}). Practice questions are original, written in ${esc(x.name)} style; they are not real exam questions.</p>`};
+const t3Banner=p=>p.track==='pharmacy'?`<a href="#top300" class="panel" style="display:block;margin-top:18px;text-decoration:none;color:inherit;border-color:var(--amber)"><b style="font-size:20px">Top 300 Drugs</b><span class="muted" style="display:block">Drug quiz · interactions · counseling, for all 318 drugs on the IPP list</span></a>`:'';
+const drawCourses=async()=>{
+  const el=$('courses');
+  try{await loadCat()}catch(e){el.innerHTML='<p class="muted">Courses could not load. Refresh to try again.</p>';return}
+  const p=st.profile;
+  if(!p||ob){drawOnboard();return}
+  const tr=CAT.tracks[p.track],yo=c=>tr.years.indexOf(c.year),mine=CAT.courses.filter(c=>p.courses.includes(c.id)).sort((a,b)=>yo(a)-yo(b)),others=CAT.courses.filter(c=>c.track===p.track&&!p.courses.includes(c.id));
+  const card=c=>{const h=c.topics.filter(t=>t.heavy).length,k=c.topics.filter(t=>t.calc).length,g=new Set(c.topics.map(t=>t.guide).filter(Boolean)).size;
+    return `<a class="ccard" href="#course-${esc(c.id)}"><b>${esc(c.name)}</b><span class="meta">${c.topics.length} topics · usually ${esc(c.year)}</span><span>${k?`<span class="badge calc">${k} calculation topic${k>1?'s':''}</span> `:''}${h?`<span class="badge">${h} widely tested</span> `:''}${g?`<span class="badge ok">${g} guide${g>1?'s':''} ready</span>`:''}</span></a>`};
+  const cur=p.cur&&p.school?(await loadCurr())[p.school.id]:null;
+  if(cur&&cur.pathways[p.cur.pw]){
+    const pw=cur.pathways[p.cur.pw],byId=Object.fromEntries(CAT.courses.map(c=>[c.id,c]));
+    const terms=pw.terms.map(t=>({...t,courses:t.courses.filter(c=>p.cur.codes.includes(c.code||c.title))})).filter(t=>t.courses.length);
+    const scard=c=>{const subs=c.subj.map(id=>byId[id]).filter(Boolean),m=subs[0];
+      if(!m){const kind=/\b(ippe|appe|rotation|clerkship|experiential|practice experience)\b/i.test(c.title)?'rotation':/elective|selective/i.test(c.title)?'elective':'no matching guide yet: see all course guides below';return `<div class="ccard"><b>${esc((c.code?c.code+' ':'')+c.title)}</b><span class="meta">${crText(c)} · ${kind}</span></div>`}
+      const g=new Set(subs.flatMap(x=>x.topics.map(t=>t.guide)).filter(Boolean)).size,qn=subs.reduce((n,x)=>n+(CAT.qcount[x.id]||0),0);
+      return `<a class="ccard" href="#course-${esc(m.id)}"><b>${esc((c.code?c.code+' ':'')+c.title)}</b><span class="meta">${crText(c)} · study as: ${subs.map(x=>esc(x.name)).join(' + ')}</span><span>${g?`<span class="badge ok">${g} guide${g>1?'s':''}</span> `:''}${qn?`<span class="badge calc">${qn} practice questions</span>`:''}</span></a>`};
+    el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>Your courses</h2><p class="muted" style="margin:0">${esc(p.school.n)} · ${esc(pw.name)}</p></div><button id="obEdit">Change school, term or courses</button></div>
+    ${t3Banner(p)}${terms.map(t=>`<h3 style="margin-top:26px">${esc(t.term)}</h3><div class="cards" style="margin-top:8px">${t.courses.map(scard).join('')}</div>`).join('')}
+    <details style="margin-top:28px"><summary style="cursor:pointer;font-weight:600">All ${esc(CAT.tracks[p.track].name.toLowerCase())} course guides (${CAT.courses.filter(c=>c.track===p.track).length})</summary><div class="cards" style="margin-top:8px">${CAT.courses.filter(c=>c.track===p.track).map(card).join('')}</div></details>
+    <p class="muted small" style="margin-top:24px">Course list from the ${esc(cur.source)}. ${heavyNote(p.track).replace(/^<p[^>]*>|<\/p>$/g,'')}</p>`;
+    $('obEdit').addEventListener('click',()=>{ob={...p,step:1,pw:p.cur.pw,term:p.cur.term,codes:p.cur.codes};drawOnboard()});
+    return;
+  }
+  const hasCur=p.school&&(await loadCurr())[p.school.id];
+  el.innerHTML=`${hasCur?`<div class="lockbox" style="margin:0 0 20px;border-color:var(--ok)"><b>We now have ${esc(p.school.n)}’s real course list.</b> <button id="curUpgrade" class="pri" style="margin-left:8px">Set it up</button></div>`:''}<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>Your courses</h2><p class="muted" style="margin:0">${esc(tr.name)} · ${esc(p.school?.n||'School not set')} · ${esc(p.year)}</p></div><button id="obEdit">Change track, school or courses</button></div>
+  ${t3Banner(p)}${mine.length?`<div class="cards">${mine.map(card).join('')}</div>`:'<p class="muted">You haven’t picked any courses yet.</p>'}
+  ${others.length?`<details style="margin-top:28px"><summary style="cursor:pointer;font-weight:600">Other ${esc(tr.name.toLowerCase())} core courses (${others.length})</summary><div class="cards">${others.map(card).join('')}</div></details>`:''}
+  <div style="margin-top:24px">${heavyNote(p.track)}</div>`;
+  $('obEdit').addEventListener('click',()=>{ob={...p,step:1,pw:p.cur?p.cur.pw:null,term:p.cur?p.cur.term:null,codes:p.cur?p.cur.codes:[]};drawOnboard()});
+  $('curUpgrade')?.addEventListener('click',()=>{ob={track:p.track,school:p.school,step:2,pw:0,term:null,codes:[]};drawOnboard()});
+};
+const drawOnboard=async()=>{
+  const el=$('courses');if(!ob)ob={track:null,school:null,year:null,courses:[],step:1};
+  const tracks=Object.entries(CAT.tracks);
+  let h=`<h2>Set up your studying</h2><p class="muted">Pick your program and school, then the courses you’re taking. You can change this anytime.</p>
+  <div class="step"><h3>1. Your program</h3><div class="trackgrid">${tracks.map(([k,t])=>`<button class="trackcard" data-track="${esc(k)}" aria-pressed="${ob.track===k}"><b>${esc(t.name)}</b><span>${esc(t.degree)} · ${esc(examOf(k).name)} prep</span></button>`).join('')}</div></div>`;
+  if(ob.track){
+    h+=`<div class="step"><h3>2. Your school</h3>${ob.school?`<p><b>${esc(ob.school.n)}</b>${ob.school.c?` <span class="muted">${esc(ob.school.c)}, ${esc(ob.school.s)}</span>`:''} <button id="obSchoolChange" style="margin-left:8px">Change</button></p>`:`<input id="obSearch" type="search" placeholder="Start typing your school or city" autocomplete="off" aria-label="Search schools"><div class="matches" id="obMatches"></div><p class="small muted">Can’t find it? <button id="obOther" style="min-height:36px;padding:4px 10px">Type my school’s name</button></p>`}</div>`;
+  }
+  const cur=ob.school?(await loadCurr())[ob.school.id]:null;
+  if(ob.track&&ob.school&&cur){
+    if(ob.pw==null)ob.pw=0;
+    const pw=cur.pathways[ob.pw];
+    h+=`<div class="step"><h3>3. Your pathway and term</h3><p class="muted small">We have ${esc(ob.school.n)}’s real course list, from the ${esc(cur.source)}.</p><div class="row">${cur.pathways.length>1?`<select id="obPw" style="max-width:320px" aria-label="Pathway">${cur.pathways.map((p,i)=>`<option value="${i}"${i===ob.pw?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`:''}<select id="obTerm" style="max-width:320px" aria-label="Current term"><option value="">Choose your current term</option>${pw.terms.map((t,i)=>`<option value="${i}"${i===ob.term?' selected':''}>${esc(t.term)}</option>`).join('')}</select></div></div>`;
+    if(ob.term!=null&&ob.term!==''){
+      h+=`<div class="step"><h3>4. Courses you’re taking</h3><p class="muted small">We ticked your current term. Tick any other courses you want to study.</p>${pw.terms.map((t,ti)=>`<h4 style="margin:18px 0 8px">${esc(t.term)}</h4><div class="chklist">${t.courses.map(c=>`<label class="chk"><input type="checkbox" data-code="${esc(c.code||c.title)}" data-subj="${esc(c.subj.join(','))}"${(ob.codes||[]).includes(c.code||c.title)?' checked':''}><span>${esc((c.code?c.code+' ':'')+c.title)}<small>${crText(c)}${c.subj.length?'':' · rotation or elective'}</small></span></label>`).join('')}</div>`).join('')}
+      <div class="row" style="margin-top:20px"><button class="pri" id="obSave">Save and see my courses</button>${st.profile?'<button id="obCancel">Cancel</button>':''}</div>`;
+    }
+  }
+  else if(ob.track&&ob.school){
+    const tr=CAT.tracks[ob.track],list=CAT.courses.filter(c=>c.track===ob.track);
+    h+=`<div class="step"><h3>3. Your year</h3><select id="obYear" style="max-width:260px"><option value="">Choose your year</option>${tr.years.map(y=>`<option${ob.year===y?' selected':''}>${esc(y)}</option>`).join('')}</select></div>`;
+    if(ob.year){
+      h+=`<div class="step"><h3>4. Courses you’re taking</h3><p class="muted small">We ticked the courses most programs teach in ${esc(ob.year)}. Change them to match your schedule.</p><div class="chklist">${list.map(c=>`<label class="chk"><input type="checkbox" value="${esc(c.id)}"${ob.courses.includes(c.id)?' checked':''}><span>${esc(c.name)}<small>Usually ${esc(c.year)} · ${c.topics.length} topics</small></span></label>`).join('')}</div>
+      <div class="row" style="margin-top:20px"><button class="pri" id="obSave">Save and see my courses</button>${st.profile?'<button id="obCancel">Cancel</button>':''}</div>`;
+    }
+  }
+  el.innerHTML=h;
+  el.querySelectorAll('[data-track]').forEach(b=>b.addEventListener('click',()=>{if(ob.track!==b.dataset.track){ob={track:b.dataset.track,school:null,year:null,courses:[],step:2}}drawOnboard()}));
+  $('obSchoolChange')?.addEventListener('click',()=>{ob.school=null;ob.pw=null;ob.term=null;ob.codes=[];drawOnboard()});
+  $('obOther')?.addEventListener('click',()=>{const v=$('obSearch').value.trim();if(v.length<3){$('obSearch').focus();$('obSearch').placeholder='Type your school’s full name, then press the button again';return}ob.school={id:'custom',n:v,c:'',s:''};drawOnboard()});
+  if($('obSearch')){
+    const list=(await loadSchools())[ob.track]||[];
+    const show=()=>{const q=$('obSearch').value.trim().toLowerCase();if(q.length<2){$('obMatches').innerHTML='';return}
+      const words=q.split(/\s+/),m=list.filter(x=>{const t=(x.n+' '+x.c+' '+x.s).toLowerCase();return words.every(w=>t.includes(w))}).slice(0,8);
+      $('obMatches').innerHTML=m.length?m.map(x=>`<button data-id="${esc(x.id)}">${esc(x.n)}<small>${esc(x.c)}, ${esc(x.s)}${x.k&&x.k!=='BSN'?' · '+esc(x.k):''}</small></button>`).join(''):'<p class="muted small">No match yet. Try fewer words, or use the button below.</p>'};
+    $('obSearch').addEventListener('input',show);$('obSearch').focus();
+    $('obMatches').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const x=list.find(y=>y.id===b.dataset.id);ob.school={id:x.id,n:x.n,c:x.c,s:x.s,k:x.k||''};ob.pw=null;ob.term=null;ob.codes=[];drawOnboard()});
+  }
+  $('obYear')?.addEventListener('change',e=>{ob.year=e.target.value;ob.courses=CAT.courses.filter(c=>c.track===ob.track&&c.year===ob.year&&!(c.id==='md-omm'&&ob.school?.k!=='DO')).map(c=>c.id);drawOnboard()});
+  $('obCancel')?.addEventListener('click',()=>{ob=null;drawCourses()});
+  $('obPw')?.addEventListener('change',e=>{ob.pw=+e.target.value;ob.term=null;ob.codes=[];drawOnboard()});
+  $('obTerm')?.addEventListener('change',e=>{const v=e.target.value;ob.term=v===''?null:+v;if(ob.term!=null){const t=cur.pathways[ob.pw].terms[ob.term];ob.codes=t.courses.map(c=>c.code||c.title);ob.year=t.year}drawOnboard()});
+  $('obSave')?.addEventListener('click',()=>{
+    if(cur){
+      const boxes=[...document.querySelectorAll('.chklist input:checked')];
+      ob.codes=boxes.map(i=>i.dataset.code);
+      ob.courses=[...new Set(boxes.flatMap(i=>i.dataset.subj?i.dataset.subj.split(','):[]))];
+      st.profile={track:ob.track,school:ob.school,year:ob.year,courses:ob.courses,cur:{pw:ob.pw,term:ob.term,codes:ob.codes}};
+    }else{
+      ob.courses=[...document.querySelectorAll('.chklist input:checked')].map(i=>i.value);
+      st.profile={track:ob.track,school:ob.school,year:ob.year,courses:ob.courses};
+    }
+    ob=null;save();fillSelects();drawCourses();window.scrollTo(0,0);
+  });
+};
+const drawCourse=async id=>{
+  const el=$('course');await loadCat();const c=CAT.courses.find(x=>x.id===id);
+  if(!c){el.innerHTML='<p>Course not found. <a href="#courses">Back to your courses</a></p>';return}
+  const tr=CAT.tracks[c.track];
+  const ab=CAT.about[c.id],qn=CAT.qcount[c.id]||0;
+  const aboutHtml=ab?`<div class="grid2" style="margin:8px 0 4px"><div><h3 style="margin:0 0 6px">What this course covers</h3><p style="margin:0">${esc(ab.w)}</p></div><div><h3 style="margin:0 0 6px">On the boards</h3><p style="margin:0">${esc(ab.e)}</p><h3 style="margin:14px 0 6px">How to study it</h3><p style="margin:0">${esc(ab.s)}</p></div></div>`:'';
+  const proBox=PRO?`<div class="lockbox" style="border-color:var(--ok)"><b>You have Pro.</b> Every study guide, hint, step-by-step explanation and full exam in this course is unlocked.</div>`
+    :`<div class="lockbox"><h3 style="margin:0 0 6px">Detailed study material is part of Rx Recall Pro: $7/month</h3><ul style="margin:6px 0 12px;padding-left:20px"><li>Full study guides for every topic, in plain language with worked examples</li><li>The full question bank for this course, with hints and step-by-step explanations</li><li>"Try a similar question" practice and full exams of up to 50 questions</li></ul><p class="muted small" style="margin:0 0 12px">Each course bank is growing toward ${CAT.goal} curated questions. This course has ${qn} today. Free: the first section of each guide, ${3} practice questions and a 5-question exam.</p><a href="#account" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:var(--rx);color:#fff;font-weight:700">Subscribe for $7/month</a></div>`;
+  el.innerHTML=`<div class="crumbs"><a href="#courses">Your courses</a> / ${esc(tr.name)}</div><h2>${esc(c.name)}</h2><p class="muted">Usually taken in ${esc(c.year)} · ${c.topics.length} topics · mapped to ${esc((c.exam||examOf(c.track)).name)}</p>${c.note&&!ab?`<p>${esc(c.note)}</p>`:''}${aboutHtml}${qn?`<div class="row" style="margin:18px 0 4px"><a href="#practice-${esc(c.id)}" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700">Practice questions with hints</a><span class="muted small">${qn} questions · one at a time · step-by-step answers</span></div>`:''}${proBox}<h3 style="margin-top:28px">Topics</h3>
+  <ul class="topics">${c.topics.map(t=>`<li><div><div class="tt">${esc(t.t)}</div><div class="tags"><span>${esc(t.ex)}</span>${t.calc?'<span class="badge calc">Calculations</span>':''}${t.heavy?'<span class="badge">Widely tested</span>':''}</div></div>${t.guide?`<a class="pri" href="#guide-${esc(t.guide)}${t.sec!=null?'~'+t.sec:''}" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;white-space:nowrap">Study guide</a>`:'<span class="muted small" style="white-space:nowrap">Guide coming soon</span>'}</li>`).join('')}</ul>
+  <div class="lockbox" style="border-color:var(--line)"><h3 style="margin:0 0 6px">Practice exam</h3>${(CAT.qcount[c.id]||0)?`<p class="muted" style="margin:0 0 12px">${CAT.qcount[c.id]} questions in this course’s bank. Each exam draws a new random set, scored at the end with explanations.</p><div class="row">${[10,25,50].map(n=>`<a href="#exam-${esc(c.id)}-${n}" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);color:inherit;font-weight:600">${n} questions</a>`).join('')}</div>`:'<p class="muted" style="margin:0">Questions for this course are being written. Check back soon.</p>'}</div>
+  <div style="margin-top:20px">${heavyNote(c.track,c.exam)}</div>`;
+};
+
+const drawPractice=async(id,opt={})=>{
+  const el=$('practice');try{await loadCat()}catch(e){}
+  const P=window.__prac&&window.__prac.id===id?window.__prac:(window.__prac={id,seen:[],n:0,right:0});
+  el.innerHTML='<p class="muted">Loading a question…</p>';
+  let x;try{x=await api('practice?course='+encodeURIComponent(id)+'&seen='+P.seen.join(',')+(opt.like?'&like='+opt.like:''))}catch(e){el.innerHTML=`<p>${esc(e.message)} <a href="#courses">Back</a></p>`;return}
+  const head=`<div class="crumbs"><a href="#courses">Your courses</a> / <a href="#course-${esc(id)}">${esc(x.name)}</a></div><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(x.name)}: practice</h2><span class="muted" id="prScore">${P.right} of ${P.n} correct</span></div>`;
+  if(x.locked){el.innerHTML=head+`<div class="lockbox"><h3 style="margin:0 0 6px">You’ve used the ${x.freeLimit} free practice questions for this course</h3><p>Subscribe to Rx Recall Pro for $7/month to practice all ${x.total} questions in this course, with hints, step-by-step explanations and unlimited "try a similar question." Each course bank is growing toward ${CAT?CAT.goal:100} curated questions.</p><a href="#account" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:var(--rx);color:#fff;font-weight:700">Subscribe for $7/month</a></div>`;return}
+  if(x.done){el.innerHTML=head+`<div class="lockbox" style="border-color:var(--ok)"><h3 style="margin:0 0 6px">You’ve answered every question in this course</h3><p>Nice work. <button id="prReset">Start over</button> or <a href="#exam-${esc(id)}-25">take a 25-question exam</a>.</p></div>`;$('prReset').addEventListener('click',()=>{window.__prac=null;drawPractice(id)});return}
+  const q=x.question;let pick=null;
+  el.innerHTML=head+`${x.similar?'<p class="badge ok" style="margin-top:12px">Similar question</p>':''}
+  <div class="gq"><div class="row muted small"><span>${esc(q.topic||'')}</span>${q.heavy?`<span class="badge">Widely tested on ${esc(examOf(x.track).name)}</span>`:''}</div>
+  <p class="qtext">${esc(q.q)}</p><div class="opts" id="prOpts">${q.opts.map((o,j)=>`<button data-j="${j}"><kbd>${String.fromCharCode(65+j)}</kbd><span>${esc(o)}</span></button>`).join('')}</div>
+  <div class="row" style="margin-top:14px">${q.hint?'<button id="prHint">Show a hint</button>':''}<button class="pri" id="prCheck" disabled>Check answer</button></div>
+  <div id="prHintBox"></div><div id="prOut"></div></div>`;
+  $('prHint')?.addEventListener('click',()=>{$('prHintBox').innerHTML=`<div class="blk like" style="margin-top:12px"><b class="lab">Hint</b>${esc(q.hint)}</div>`;$('prHint').remove()});
+  $('prOpts').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||$('prOpts').dataset.done)return;pick=+b.dataset.j;$('prOpts').querySelectorAll('[data-j]').forEach(o=>o.style.borderColor=+o.dataset.j===pick?'var(--ink)':'');$('prCheck').disabled=false});
+  $('prCheck').addEventListener('click',async()=>{
+    if(pick===null)return;$('prCheck').disabled=true;
+    let r;try{r=await api('practice',{method:'POST',body:JSON.stringify({course:id,id:q.id,pick})})}catch(e){$('prOut').innerHTML=`<p class="msg">${esc(e.message)}</p>`;$('prCheck').disabled=false;return}
+    $('prOpts').dataset.done=1;P.seen.push(q.id);P.n++;if(r.correct)P.right++;$('prScore').textContent=P.right+' of '+P.n+' correct';markDay();save();
+    $('prOpts').querySelectorAll('[data-j]').forEach(o=>{const k=+o.dataset.j;o.style.borderColor='';if(k===r.a)o.classList.add('ok');else if(k===pick)o.classList.add('no');o.setAttribute('aria-disabled','true')});
+    $('prOut').innerHTML=`<div class="why"><b>${r.correct?'Correct.':'Not quite. The answer is '+String.fromCharCode(65+r.a)+'.'}</b><p style="margin:10px 0 6px;font-weight:600">Step by step</p><ol style="margin:0;padding-left:22px">${r.steps.map(s=>`<li style="margin-bottom:6px">${esc(s)}</li>`).join('')}</ol></div>
+    <div class="row" style="margin-top:14px"><button id="prSimilar">Try a similar question</button><button class="pri" id="prNext">Next question</button><button id="prReport" class="small">Report a problem</button></div>`;
+    $('prCheck').remove();$('prHint')?.remove();
+    $('prSimilar').addEventListener('click',()=>{drawPractice(id,{like:q.id});window.scrollTo(0,0)});
+    $('prNext').addEventListener('click',()=>{drawPractice(id);window.scrollTo(0,0)});
+    $('prReport').addEventListener('click',()=>{openHelp(true);$('helpMsg').value='Problem with a practice question in '+x.name+':\n"'+q.q+'"\n\nWhat’s wrong: '});
+  });
+};
+
+const drawExam=async(id,n)=>{
+  const el=$('exam');el.innerHTML='<p class="muted">Building your exam…</p>';
+  let x;try{x=await api('exam?course='+encodeURIComponent(id)+'&n='+n)}catch(e){el.innerHTML=`<p>${esc(e.message)} <a href="#courses">Back to your courses</a></p>`;return}
+  if(!x.questions.length){el.innerHTML='<p>No questions yet for this course. <a href="#courses">Back</a></p>';return}
+  const t0=Date.now(),picks=new Array(x.questions.length).fill(null);let done=false;
+  const ex=examOf(x.track||'pharmacy').name;
+  el.innerHTML=`<div class="crumbs"><a href="#courses">Your courses</a> / <a href="#course-${esc(x.course)}">${esc(x.name)}</a></div>
+  <div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(x.name)} practice exam</h2><span class="muted" id="exTimer">0:00</span></div>
+  <p class="muted">${x.questions.length} questions${x.sample?` · free sample (Pro exams go up to 50 from all ${x.total})`:''} · ${esc(ex)}-style</p>
+  <div id="exQs">${x.questions.map((q,i)=>`<div class="gq" data-q="${i}"><div class="row muted small"><span>Question ${i+1}</span>${q.heavy?'<span class="badge">Widely tested</span>':''}${q.topic?`<span>${esc(q.topic)}</span>`:''}</div><p class="qtext">${esc(q.q)}</p><div class="opts">${q.opts.map((o,j)=>`<button data-j="${j}"><kbd>${String.fromCharCode(65+j)}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div class="whyslot"></div></div>`).join('')}</div>
+  <div class="lockbox" id="exFoot"><div class="row"><button class="pri" id="exSubmit">Submit exam</button><span class="msg" id="exMsg"></span></div></div>`;
+  const tick=setInterval(()=>{if(done||!$('exTimer')){clearInterval(tick);return}const s2=Math.floor((Date.now()-t0)/1000);$('exTimer').textContent=Math.floor(s2/60)+':'+String(s2%60).padStart(2,'0')},1000);
+  $('exQs').addEventListener('click',e=>{if(done)return;const b=e.target.closest('[data-j]');if(!b)return;const box=b.closest('.gq'),i=+box.dataset.q;picks[i]=+b.dataset.j;box.querySelectorAll('[data-j]').forEach(o=>o.style.borderColor=+o.dataset.j===picks[i]?'var(--ink)':'');});
+  $('exSubmit').addEventListener('click',()=>{
+    const blank=picks.filter(v=>v===null).length;
+    if(blank&&!$('exSubmit').dataset.confirm){$('exSubmit').dataset.confirm=1;$('exMsg').textContent=`${blank} unanswered. Click Submit again to finish anyway.`;return}
+    done=true;let score=0;
+    x.questions.forEach((q,i)=>{const box=document.querySelector(`.gq[data-q="${i}"]`),ok=picks[i]===q.a;if(ok)score++;
+      box.querySelectorAll('[data-j]').forEach(o=>{const k=+o.dataset.j;o.style.borderColor='';if(k===q.a)o.classList.add('ok');else if(k===picks[i])o.classList.add('no');o.setAttribute('aria-disabled','true')});
+      box.querySelector('.whyslot').innerHTML=`<div class="why"><b>${ok?'Correct.':picks[i]===null?'Not answered.':'Not quite.'}</b> ${esc(q.why)} <button class="small" data-report="${i}" style="min-height:32px;padding:2px 10px;margin-left:6px">Report a problem</button></div>`});
+    const pct=Math.round(score/x.questions.length*100),secs=Math.floor((Date.now()-t0)/1000);
+    (st.exams=st.exams||[]).push({c:x.course,s:score,n:x.questions.length,d:dk()});st.exams=st.exams.slice(-100);markDay();save();
+    $('exFoot').innerHTML=`<div class="score">${pct}%</div><p>${score} of ${x.questions.length} correct in ${Math.floor(secs/60)} min ${secs%60} s. Review the explanations above.</p><div class="row"><a href="#exam-${esc(x.course)}-${n}" id="exAgain" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600">New exam</a><a href="#course-${esc(x.course)}">Back to course</a></div>${x.sample?'<p class="muted small">This was a free 5-question sample. <a href="#account">Pro</a> unlocks full exams.</p>':''}`;
+    $('exAgain').addEventListener('click',e=>{if(location.hash==='#exam-'+x.course+'-'+n){e.preventDefault();drawExam(x.course,n);window.scrollTo(0,0)}});
+    $('exFoot').scrollIntoView({block:'center'});
+  });
+  $('exQs').addEventListener('click',e=>{const r=e.target.closest('[data-report]');if(!r)return;const q=x.questions[+r.dataset.report];openHelp(true);$('helpMsg').value='Problem with an exam question in '+x.name+':\n"'+q.q+'"\n\nWhat’s wrong: ';$('helpMsg').focus()});
+};
+const drawGuide=async id=>{
+  const el=$('guide');el.innerHTML='<p class="muted">Loading the guide…</p>';
+  let g;try{g=await api('guide?id='+encodeURIComponent(id))}catch(e){el.innerHTML=`<p>${esc(e.message)} <a href="#courses">Back to your courses</a></p>`;return}
+  await loadCat();const c=CAT.courses.find(x=>x.id===g.course);
+  const blk=b=>b.p?`<p>${md(b.p)}</p>`:b.list?`<ul>${b.list.map(i=>`<li>${md(i)}</li>`).join('')}</ul>`:b.like?`<div class="blk like"><b class="lab">Think of it like this</b>${md(b.like)}</div>`:b.ex?`<div class="blk ex"><b class="lab">Worked example</b>${md(b.ex)}</div>`:b.exam?`<div class="blk exam"><b class="lab">On the ${esc(g.exam)}</b>${md(b.exam)}</div>`:b.key?`<div class="blk key">${md(b.key)}</div>`:'';
+  const qs=g.questions.map((q,i)=>`<div class="gq" data-q="${i}"><div class="row muted small"><span>Practice question ${i+1} of ${g.totalQuestions}</span>${q.heavy?'<span class="badge">Widely tested</span>':''}</div><p class="qtext">${esc(q.q)}</p><div class="opts">${q.opts.map((o,j)=>`<button data-j="${j}"><kbd>${j+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div class="whyslot"></div></div>`).join('');
+  const lockedQ=g.totalQuestions-g.questions.length;
+  el.innerHTML=`<div class="crumbs"><a href="#courses">Your courses</a>${c?` / <a href="#course-${esc(c.id)}">${esc(c.name)}</a>`:''}</div>
+  <h2>${esc(g.title)}</h2><p class="lead">${esc(g.intro)}</p>
+  ${g.totalSections>3?`<nav class="toc" aria-label="In this guide"><b>In this guide</b><ol>${[...g.sections.map(s=>s.h),...(g.lockedSections||[])].map((h,i)=>`<li><a href="#guide-${esc(id)}~${i}">${esc(h)}</a>${i>=g.sections.length?' <span class="muted small">(Pro)</span>':''}</li>`).join('')}<li><a href="#guide-${esc(id)}~q">Practice questions (${g.totalQuestions})</a></li></ol></nav>`:''}
+  ${g.sections.map((s,i)=>`<div class="gsec" id="gs-${i}"><h3>${esc(s.h)}</h3>${s.blocks.map(blk).join('')}</div>`).join('')}
+  ${g.preview?`<div class="lockbox"><h3>Keep going with Pro</h3><p>You’ve read ${g.sections.length} of ${g.totalSections} sections. Pro unlocks the rest of this guide, all ${g.totalQuestions} practice questions, and every guide in every course.</p><ul>${g.lockedSections.map(h=>`<li>${esc(h)}</li>`).join('')}</ul><button class="pri" data-go="account">See plans</button></div>`:''}
+  <h3 id="gs-q" style="margin-top:36px;font-size:28px">Practice questions</h3>${qs}
+  ${lockedQ>0?`<div class="lockbox"><b>${lockedQ} more ${esc(g.exam)}-style question${lockedQ>1?'s':''}</b> with explanations come with Pro. <button class="pri" data-go="account" style="margin-left:8px">Unlock</button></div>`:''}`;
+  el.querySelectorAll('.gq').forEach(box=>box.addEventListener('click',e=>{
+    const b=e.target.closest('[data-j]');if(!b||box.dataset.done)return;box.dataset.done=1;
+    const q=g.questions[+box.dataset.q],j=+b.dataset.j;
+    box.querySelectorAll('[data-j]').forEach(x=>{const k=+x.dataset.j;if(k===q.a)x.classList.add('ok');else if(k===j)x.classList.add('no');x.setAttribute('aria-disabled','true')});
+    box.querySelector('.whyslot').innerHTML=`<div class="why"><b>${j===q.a?'Correct.':'Not quite.'}</b> ${esc(q.why)}</div>`;
+    markDay();save();
+  }));
+};
+
+/* ---------- account & plans ---------- */
+const plansHtml=()=>{
+  if(!CFG.plans.length)return '<p class="muted">Subscriptions are not set up yet.</p>';
+  const mo=CFG.plans.find(p=>p.interval==='month');
+  return `<div class="plans">${CFG.plans.map(p=>{
+    const yr=p.interval==='year',save=yr&&mo?Math.round((1-p.amount/(mo.amount*12))*100):0;
+    return `<div class="plan${yr?' best':''}"><b>${yr?'Yearly':'Monthly'}</b><div class="price">${esc(money(p.amount,p.currency))}<small> / ${esc(p.interval||'')}</small></div>
+    <ul><li>All ${TOTAL} drugs and ${Object.keys(SYS).length} topics</li><li>Quizzes on every topic</li><li>Progress on all your devices</li>${save>0?`<li>Saves ${save}% over monthly</li>`:''}</ul>
+    <button class="${yr?'pri':''}" data-plan="${esc(p.key)}">${user?'Subscribe':'Sign in to subscribe'}</button></div>`}).join('')}</div><p class="muted small">Cancel anytime from Manage billing. Payments are handled by Stripe.</p>`;
+};
+const drawAcct=()=>{
+  const el=$('acct'),freeNames=FREE.map(k=>SYS[k]).filter(Boolean).join(' and ');
+  if(!sb){el.innerHTML='<h2>Account</h2><p class="muted">Sign-in could not load. Check your connection and refresh.</p>';return}
+  if(!user){
+    el.innerHTML=`<h2>Sign in or create an account</h2><p class="muted">${esc(freeNames)} are free without an account. Sign in to sync progress across devices and to get Pro.</p>
+    <form id="liForm" class="row"><input id="liEmail" type="email" required placeholder="you@school.edu" autocomplete="email" style="flex:1 1 16em;width:auto"><button class="pri" type="submit">Email me a sign-in link</button></form><p class="msg" id="liMsg"></p>
+    <h3 style="margin-top:28px">Rx Recall Pro</h3>${plansHtml()}`;
+    $('liForm').addEventListener('submit',async e=>{
+      e.preventDefault();const m=$('liMsg');m.textContent='Sending…';
+      const {error}=await sb.auth.signInWithOtp({email:$('liEmail').value.trim(),options:{emailRedirectTo:location.origin+'/'}});
+      m.textContent=error?error.message:'Check your inbox for a sign-in link. You can close this tab.';
+    });
+    return;
+  }
+  el.innerHTML=`<h2>Your account</h2><p>Signed in as <b>${esc(user.email)}</b> <span class="pill${PRO?' pro':''}">${PRO?'Pro':'Free plan'}</span></p>
+  ${PRO?`<p>Every topic is unlocked. Change your plan, update your card or cancel in billing.</p><div class="row"><button class="pri" id="portal">Manage billing</button><button id="so">Sign out</button></div>`
+       :`<p class="muted">You can study ${esc(freeNames)}. Pro unlocks the other ${lockedCount()} drugs.</p>${plansHtml()}<div class="row"><button id="portal">Billing history</button><button id="so">Sign out</button></div>`}
+  <p class="msg" id="acMsg"></p>`;
+  $('so').addEventListener('click',async()=>{await sb.auth.signOut()});
+  $('portal').addEventListener('click',async e=>{
+    e.target.disabled=true;
+    try{const {url}=await api('portal',{method:'POST'});location.href=url}catch(err){$('acMsg').textContent=err.message;e.target.disabled=false}
+  });
+};
+$('acct').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-plan]');if(!b)return;
+  if(!user){$('liEmail')?.focus();return}
+  b.disabled=true;b.textContent='Opening checkout…';
+  try{const {url}=await api('checkout',{method:'POST',body:JSON.stringify({plan:b.dataset.plan})});location.href=url}
+  catch(err){toast(err.message);b.disabled=false;b.textContent='Subscribe'}
+});
+
+
+/* ---------- Top 300 drugs (pharmacy) ---------- */
+let T3=null,t3q=null,t3c=null;
+const loadT3=async(force)=>{if(!T3||force)T3=await api('top300');return T3};
+const t3Brand=d=>d.b.length?d.b.join(', '):'(generic only)';
+const t3Lock=what=>T3.pro?'':`<div class="lockbox" style="margin-top:18px"><h3 style="margin:0 0 6px">${esc(what)}</h3><p class="muted" style="margin:0 0 12px">Free accounts get Quiz group #${T3.freeGroup} (${T3.groups[T3.freeGroup]} drugs) and ${T3.ddi.length} of ${T3.ddiTotal} interaction pairs. Pro unlocks all ${T3.total} drugs, every interaction and every counseling card for $7/month.</p><a href="#account" style="text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:10px;background:var(--rx);color:#fff;font-weight:700">Subscribe for $7/month</a></div>`;
+const t3Card=d=>`<div class="why" style="margin:10px 0"><div><b style="font-size:18px">${esc(d.g)}</b> <span class="muted">(${esc(t3Brand(d))})</span> <span class="pill" style="font-size:12px">Quiz #${d.q}</span> <span class="pill" style="font-size:12px">${esc(d.cat)}</span></div>${d.listed?`<div class="small muted">Listed on your sheet as “${esc(d.listed)}”.</div>`:''}<div style="margin-top:6px"><b>Class:</b> ${esc(d.cls)}</div><div><b>Used for:</b> ${esc(d.use)}</div><div style="margin-top:6px"><b>Counseling</b><ul style="margin:4px 0;padding-left:20px">${d.c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div><b>Interactions</b><ul style="margin:4px 0;padding-left:20px">${d.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
+const t3Hub=()=>{
+  const el=$('t3');
+  el.innerHTML=`<div class="crumbs"><a href="#courses">Your courses</a> / Pharmacy</div><h2>Top 300 Drugs</h2><p class="muted">${T3.total} drugs from the ${esc(T3.source)}, grouped by Quiz #1–#7. Brand names, classes and uses, plus counseling points and interactions for every drug.</p>
+  <div class="grid2" style="margin-top:20px">
+   <div class="panel"><h3>Drug quiz</h3><p class="muted">Brand ↔ generic, drug class and what each drug treats. Pick a quiz group or all 300.</p><a class="t3go" href="#top300-quiz">Start a drug quiz</a></div>
+   <div class="panel"><h3>Drug interactions</h3><p class="muted">${T3.ddiTotal} high-yield interaction pairs with the mechanism and what to do, plus every drug’s interaction notes.</p><a class="t3go" href="#top300-ddi">Study interactions</a></div>
+   <div class="panel"><h3>Drug counseling</h3><p class="muted">What to tell the patient for every drug: how to take it, side effects to watch for and warnings.</p><a class="t3go" href="#top300-counsel">Study counseling</a></div>
+  </div>${t3Lock('See all 318 drugs with Pro')}`;
+};
+/* quiz */
+const T3T={
+  bg:{n:'Brand → generic',ok:d=>d.b.length>0,ask:d=>`What is the generic name of <b>${esc(d.b[0])}</b>?`,val:d=>d.g},
+  gb:{n:'Generic → brand',ok:d=>d.b.length>0,ask:d=>`Which is a brand name for <b>${esc(d.g)}</b>?`,val:d=>d.b[0]},
+  cl:{n:'Drug class',ok:()=>true,ask:d=>`What class is <b>${esc(d.g)}</b> (${esc(t3Brand(d))})?`,val:d=>d.cls},
+  us:{n:'What it treats',ok:()=>true,ask:d=>`What is <b>${esc(d.g)}</b> (${esc(t3Brand(d))}) mainly used for?`,val:d=>d.use},
+};
+let t3set={g:'all',t:'mix',n:25};
+const t3Make=(d,t,pool)=>{const T=T3T[t],right=T.val(d),seen=new Set([right]),opts=[right];
+  const near=shuf(pool.filter(o=>o.cat===d.cat)),far=shuf(pool.filter(o=>o.cat!==d.cat));
+  for(const o of [...near,...far]){if(opts.length>3)break;if(o.id===d.id||!T.ok(o))continue;if(t==='cl'&&o.cls===d.cls)continue;const v=T.val(o);if(!seen.has(v)){seen.add(v);opts.push(v)}}
+  return {d,t,ask:T.ask(d),right,opts:shuf(opts),pick:null}};
+const t3QuizSetup=()=>{
+  const el=$('t3'),gs=Object.keys(T3.groups).map(Number).sort((a,b)=>a-b);
+  const chip=(k,v,l,dis)=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(t3set[k])===String(v)}"${dis?' disabled title="Pro"':''}>${esc(l)}${dis?' 🔒':''}</button>`;
+  el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / Drug quiz</div><h2>Top 300 drug quiz</h2>
+   <h3 style="margin-top:18px">Quiz group</h3><div class="chips">${chip('g','all','All '+T3.total,!T3.pro)}${gs.map(g=>chip('g',g,`#${g} (${T3.groups[g]})`,!T3.pro&&g!==T3.freeGroup)).join('')}</div>
+   <h3>Question type</h3><div class="chips">${chip('t','mix','Mixed')}${Object.entries(T3T).map(([k,T])=>chip('t',k,T.n)).join('')}</div>
+   <h3>Number of questions</h3><div class="chips">${[10,25,50].map(n=>chip('n',n,n)).join('')}${chip('n',0,'Every drug in the group')}</div>
+   <div class="row" style="margin-top:16px"><button class="pri" id="t3start">Start quiz</button></div>${t3Lock('Unlock every quiz group')}`;
+  if(!T3.pro&&t3set.g!==T3.freeGroup)t3set.g=T3.freeGroup;
+  el.querySelectorAll('.chips button').forEach(b=>{b.setAttribute('aria-pressed',String(String(t3set[b.dataset.k])===b.dataset.v));b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;t3set[k]=k==='n'?+v:(k==='g'&&v!=='all'?+v:v);t3QuizSetup()}});
+  $('t3start').onclick=()=>{const pool=T3.drugs,src=t3set.g==='all'?pool:pool.filter(d=>d.q===t3set.g),pick=shuf(src).slice(0,t3set.n||src.length);
+    t3q={i:0,score:0,miss:[],qs:pick.map(d=>{const ts=t3set.t==='mix'?Object.keys(T3T).filter(t=>T3T[t].ok(d)):[t3set.t].filter(t=>T3T[t].ok(d));const t=ts.length?ts[Math.floor(Math.random()*ts.length)]:'cl';return t3Make(d,t,pool)}).filter(x=>x.opts.length>=3)};t3QuizQ()};
+};
+const t3QuizQ=()=>{
+  const el=$('t3');if(t3q.i>=t3q.qs.length){const pct=Math.round(100*t3q.score/t3q.qs.length);
+    el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / Drug quiz</div><div class="score">${pct}%</div><p>${t3q.score} of ${t3q.qs.length} correct.</p><div class="row"><button class="pri" id="t3again">New quiz</button>${t3q.miss.length?'<button id="t3retry">Retry the ones I missed</button>':''}</div>${t3q.miss.length?`<h3 style="margin-top:24px">Review what you missed</h3>${t3q.miss.map(t3Card).join('')}`:''}`;
+    $('t3again').onclick=t3QuizSetup;if($('t3retry'))$('t3retry').onclick=()=>{const pool=T3.drugs;t3q={i:0,score:0,miss:[],qs:shuf(t3q.miss).map(d=>t3Make(d,Object.keys(T3T).filter(t=>T3T[t].ok(d))[0],pool))};t3QuizQ()};return}
+  const Q=t3q.qs[t3q.i];
+  el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / <a href="#top300-quiz" id="t3setup">Drug quiz</a></div><div class="small muted">Question ${t3q.i+1} of ${t3q.qs.length} · ${t3q.score} correct · ${esc(T3T[Q.t].n)}</div><div class="qtext q" style="font-size:26px;margin:10px 0 16px">${Q.ask}</div><div class="opts">${Q.opts.map((o,k)=>`<button data-o="${k}"><kbd>${k+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div id="t3fb"></div>`;
+  $('t3setup').onclick=e=>{e.preventDefault();t3QuizSetup()};
+  el.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{if(Q.pick!==null)return;Q.pick=+b.dataset.o;const ok=Q.opts[Q.pick]===Q.right;if(ok)t3q.score++;else t3q.miss.push(Q.d);
+    el.querySelectorAll('.opts button').forEach(x=>{const v=Q.opts[+x.dataset.o];if(v===Q.right)x.classList.add('ok');else if(+x.dataset.o===Q.pick)x.classList.add('no');x.disabled=true});
+    $('t3fb').innerHTML=`<p style="margin-top:14px"><b>${ok?'Correct.':'Not quite.'}</b></p>${t3Card(Q.d)}<div class="row"><button class="pri" id="t3next">${t3q.i+1<t3q.qs.length?'Next question':'See my score'}</button></div>`;
+    $('t3next').onclick=()=>{t3q.i++;t3QuizQ();window.scrollTo(0,0)};$('t3next').focus()});
+};
+/* interactions */
+let t3dq='';
+const SEV={avoid:'Avoid / contraindicated',major:'Major: adjust or monitor closely',monitor:'Monitor'};
+const t3Ddi=()=>{
+  const el=$('t3'),f=t3dq.toLowerCase(),list=T3.ddi.filter(x=>!f||(x.a+' '+x.b+' '+x.e).toLowerCase().includes(f)),drugs=f?T3.drugs.filter(d=>(d.g+' '+d.b.join(' ')+' '+d.i.join(' ')).toLowerCase().includes(f)).slice(0,20):[];
+  el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / Interactions</div><h2>Drug interactions</h2><p class="muted">Learn each pair as three things: <b>why</b> it happens (mechanism), <b>what</b> happens to the patient, and <b>what you do</b> about it.</p>
+   <div class="row" style="margin:14px 0"><input id="t3ds" placeholder="Search a drug or class, e.g. warfarin, statin, QT" value="${esc(t3dq)}" style="max-width:420px"><button class="pri" id="t3dquiz">Quiz me on interactions</button></div>
+   ${list.map(x=>`<div class="panel" style="margin:10px 0"><div><b>${esc(x.a)}</b> + <b>${esc(x.b)}</b> <span class="pill" style="font-size:12px${x.sev==='avoid'?';background:var(--rx);color:#fff;border-color:var(--rx)':''}">${esc(SEV[x.sev])}</span></div><div style="margin-top:6px"><b>Why:</b> ${esc(x.m)}</div><div><b>What happens:</b> ${esc(x.e)}</div><div><b>What to do:</b> ${esc(x.do)}</div></div>`).join('')||'<p class="muted">No high-yield pairs match. Check the drug notes below.</p>'}
+   ${drugs.length?`<h3 style="margin-top:24px">Interaction notes for matching drugs</h3>${drugs.map(d=>`<div class="why" style="margin:8px 0"><b>${esc(d.g)}</b> <span class="muted">(${esc(t3Brand(d))})</span><ul style="margin:4px 0;padding-left:20px">${d.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}`:''}
+   ${t3Lock('Unlock every interaction')}`;
+  const s=$('t3ds');s.oninput=()=>{t3dq=s.value;const p=s.selectionStart;t3Ddi();const n=$('t3ds');n.focus();n.setSelectionRange(p,p)};
+  $('t3dquiz').onclick=()=>t3CQuiz('ddi');
+};
+/* counseling */
+let t3cq='',t3cg='all';
+const t3Counsel=()=>{
+  const el=$('t3'),f=t3cq.toLowerCase(),gs=Object.keys(T3.groups).map(Number).sort((a,b)=>a-b);
+  const list=T3.drugs.filter(d=>(t3cg==='all'||d.q===t3cg)&&(!f||(d.g+' '+d.b.join(' ')+' '+d.cls+' '+d.cat).toLowerCase().includes(f)));
+  el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / Counseling</div><h2>Drug counseling</h2><p class="muted">For each drug, practice saying it to a patient: how and when to take it, the side effect they’re most likely to notice, and the warning they must not miss.</p>
+   <div class="row" style="margin:14px 0"><input id="t3cs" placeholder="Search a drug, brand or class" value="${esc(t3cq)}" style="max-width:420px"><button class="pri" id="t3cquiz">Quiz me on counseling</button></div>
+   <div class="chips">${['all',...gs].map(g=>`<button data-g="${g}" aria-pressed="${String(t3cg)===String(g)}"${!T3.pro&&g!=='all'&&g!==T3.freeGroup?' disabled':''}>${g==='all'?'All':'#'+g}</button>`).join('')}</div>
+   <p class="small muted">${list.length} drugs. Tap a drug to open its counseling card.</p>
+   ${list.map(d=>`<details class="panel" style="margin:8px 0;padding:12px 16px"><summary style="cursor:pointer"><b>${esc(d.g)}</b> <span class="muted">(${esc(t3Brand(d))}) · ${esc(d.cls)}</span></summary>${t3Card(d)}</details>`).join('')}${t3Lock('Unlock every counseling card')}`;
+  const s=$('t3cs');s.oninput=()=>{t3cq=s.value;const p=s.selectionStart;t3Counsel();const n=$('t3cs');n.focus();n.setSelectionRange(p,p)};
+  el.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{t3cg=b.dataset.g==='all'?'all':+b.dataset.g;t3Counsel()});
+  $('t3cquiz').onclick=()=>t3CQuiz('counsel');
+};
+/* counseling / interaction quiz: pick the point that belongs to this drug */
+const t3CQuiz=(kind)=>{
+  const pool=T3.drugs.filter(d=>(kind==='ddi'?d.i:d.c).length&&(kind!=='counsel'||t3cg==='all'||d.q===t3cg)),field=kind==='ddi'?'i':'c';
+  const qs=[];
+  if(kind==='ddi')for(const x of shuf(T3.ddi)){const others=shuf(T3.ddi.filter(y=>y!==x&&y.e!==x.e)).slice(0,3).map(y=>y.e);qs.push({ask:`<b>${esc(x.a)}</b> + <b>${esc(x.b)}</b>: what happens?`,right:x.e,opts:shuf([x.e,...others]),more:`<div class="why"><b>Why:</b> ${esc(x.m)}<br><b>What to do:</b> ${esc(x.do)}</div>`});if(qs.length>=8)break}
+  for(const d of shuf(pool)){if(qs.length>=15)break;const own=new Set([...d.c,...d.i]),right=d[field][Math.floor(Math.random()*d[field].length)];
+    const opts=[right],seen=new Set([right]);for(const o of shuf(pool)){if(opts.length>3)break;if(o.cls===d.cls||o.id===d.id)continue;const v=o[field][Math.floor(Math.random()*o[field].length)];if(v&&!seen.has(v)&&!own.has(v)){seen.add(v);opts.push(v)}}
+    if(opts.length<4)continue;qs.push({ask:kind==='ddi'?`Which interaction note applies to <b>${esc(d.g)}</b> (${esc(t3Brand(d))})?`:`Which counseling point goes with <b>${esc(d.g)}</b> (${esc(t3Brand(d))})?`,right,opts:shuf(opts),more:t3Card(d)})}
+  t3c={kind,i:0,score:0,qs:shuf(qs)};t3CQ();
+};
+const t3CQ=()=>{
+  const el=$('t3'),back=t3c.kind==='ddi'?'#top300-ddi':'#top300-counsel',nm=t3c.kind==='ddi'?'Interactions':'Counseling';
+  if(t3c.i>=t3c.qs.length){el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / <a href="${back}">${nm}</a></div><div class="score">${Math.round(100*t3c.score/t3c.qs.length)}%</div><p>${t3c.score} of ${t3c.qs.length} correct.</p><div class="row"><button class="pri" id="t3cagain">Another round</button><a href="${back}" style="align-self:center">Back to ${nm.toLowerCase()}</a></div>`;$('t3cagain').onclick=()=>t3CQuiz(t3c.kind);return}
+  const Q=t3c.qs[t3c.i];
+  el.innerHTML=`<div class="crumbs"><a href="#top300">Top 300</a> / <a href="${back}">${nm}</a></div><div class="small muted">Question ${t3c.i+1} of ${t3c.qs.length} · ${t3c.score} correct</div><div class="q" style="font-size:24px;margin:10px 0 16px">${Q.ask}</div><div class="opts">${Q.opts.map((o,k)=>`<button data-o="${k}"><kbd>${k+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div id="t3fb"></div>`;
+  el.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{if(Q.pick!=null)return;Q.pick=+b.dataset.o;const ok=Q.opts[Q.pick]===Q.right;if(ok)t3c.score++;
+    el.querySelectorAll('.opts button').forEach(x=>{const v=Q.opts[+x.dataset.o];if(v===Q.right)x.classList.add('ok');else if(+x.dataset.o===Q.pick)x.classList.add('no');x.disabled=true});
+    $('t3fb').innerHTML=`<p style="margin-top:14px"><b>${ok?'Correct.':'Not quite.'}</b></p>${Q.more}<div class="row"><button class="pri" id="t3next">${t3c.i+1<t3c.qs.length?'Next question':'See my score'}</button></div>`;
+    $('t3next').onclick=()=>{t3c.i++;t3CQ();window.scrollTo(0,0)};$('t3next').focus()});
+};
+const drawT3=async(mode)=>{
+  const el=$('t3');if(!T3){el.innerHTML='<p class="muted">Loading the Top 300…</p>';try{await loadT3()}catch(e){el.innerHTML=`<p>${esc(e.message)}</p>`;return}}
+  if(mode==='quiz')t3QuizSetup();else if(mode==='ddi')t3Ddi();else if(mode==='counsel')t3Counsel();else t3Hub();
+};
+document.addEventListener('keydown',e=>{if(!$('v-top300').classList.contains('on')||!/^[1-4]$/.test(e.key)||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=document.querySelector('#t3 .opts button[data-o="'+(+e.key-1)+'"]');if(b&&!b.disabled)b.click()});
+
+/* ---------- help ---------- */
+const openHelp=open=>{$('helpPanel').hidden=!open;$('helpBtn').setAttribute('aria-expanded',String(open));if(open){$('helpEmailWrap').hidden=!!user;const d=CFG.support||{};$('helpDirect').innerHTML=(d.text||d.email)?`<p class="small muted" style="margin:12px 0 4px">Need us right now?</p><div class="row small">${d.text?`<a href="sms:${esc(d.text)}">Text ${esc(d.text)}</a>`:''}${d.email?`<a href="mailto:${esc(d.email)}">Email ${esc(d.email)}</a>`:''}</div>`:'';$('helpMsg').focus()}};
+$('helpBtn').addEventListener('click',()=>openHelp($('helpPanel').hidden));
+$('helpClose').addEventListener('click',()=>{openHelp(false);$('helpBtn').focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('helpPanel').hidden){openHelp(false);$('helpBtn').focus()}});
+$('helpForm').addEventListener('submit',async e=>{
+  e.preventDefault();const out=$('helpMsgOut'),b=$('helpSend');b.disabled=true;out.textContent='Sending…';
+  try{await api('support',{method:'POST',body:JSON.stringify({message:$('helpMsg').value,email:$('helpEmail').value,page:location.hash||'#'})});
+    $('helpMsg').value='';out.textContent='Sent. We’ll reply to '+(user?user.email:$('helpEmail').value)+'.';}
+  catch(err){out.textContent=err.message}
+  b.disabled=false;
+});
+
+/* ---------- routing & boot ---------- */
+const VIEWS=['top300','courses','course','guide','exam','practice','study','quiz','drugs','progress','add','account'];
+let view='courses';
+const route=()=>{
+  const h=location.hash.slice(1);let arg=null;
+  if(h==='top300'||h.startsWith('top300-')){view='top300';arg=h.slice(7)}else if(h.startsWith('practice-')){view='practice';arg=h.slice(9)}else if(h.startsWith('exam-')){view='exam';const m=h.slice(5).match(/^(.+)-(\d+)$/);arg=m?[m[1],+m[2]]:[h.slice(5),10]}else if(h.startsWith('course-')){view='course';arg=h.slice(7)}else if(h.startsWith('guide-')){view='guide';arg=h.slice(6)}else view=VIEWS.includes(h)?h:'courses';
+  VIEWS.forEach(v=>$('v-'+v).classList.toggle('on',v===view));
+  const navv=['course','guide','exam','practice'].includes(view)?'courses':view;
+  $('t3Link').hidden=!!(st.profile&&st.profile.track&&st.profile.track!=='pharmacy');
+  document.querySelectorAll('#tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+navv?'page':'false'));
+  if(view==='top300'){drawT3(arg);window.scrollTo(0,0)}
+  if(view==='courses')drawCourses();
+  if(view==='course')drawCourse(arg);
+  if(view==='guide'){const [gid,sec]=arg.split('~');window.scrollTo(0,0);drawGuide(gid).then(()=>{if(sec==null)return;const t=$('gs-'+sec)||document.querySelector('#guide .lockbox');if(t)t.scrollIntoView({block:'start'})})}
+  if(view==='exam'){drawExam(arg[0],arg[1]);window.scrollTo(0,0)}
+  if(view==='practice'){drawPractice(arg);window.scrollTo(0,0)}
+  if(view==='study'){if(!q.length)build();drawCard()}
+  if(view==='quiz')drawQuiz();
+  if(view==='drugs')drawRef();
+  if(view==='progress'){armed=false;drawProg()}
+  if(view==='add')drawMine();
+  if(view==='account')drawAcct();
+};
+window.addEventListener('hashchange',route);
+const refresh=async()=>{T3=null;await loadDeck();fillSelects();qz=null;build();route()};
+const afterCheckout=async()=>{
+  const p=new URLSearchParams(location.search),c=p.get('checkout');if(!c)return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(c==='cancel'){toast('Checkout canceled. You have not been charged.');return}
+  toast('Payment received. Unlocking Pro…');T3=null;
+  for(let i=0;i<10&&!PRO;i++){await sleep(2000);try{await loadDeck()}catch(e){}}
+  fillSelects();build();route();
+  toast(PRO?'Pro is unlocked. Every topic is open.':'Payment received. Pro will unlock shortly; refresh in a minute.');
+};
+const boot=async()=>{
+  try{CFG=await api('config')}catch(e){$('loading').textContent=e.message;return}
+  if(window.supabase){
+    sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey);
+    const {data}=await sb.auth.getSession();user=data.session?.user||null;
+    sb.auth.onAuthStateChange((ev,s)=>{const u=s?.user||null;if((u&&u.id)!==(user&&user.id)){user=u;(async()=>{if(user)await pull();await refresh();toast(user?'Signed in as '+user.email:'Signed out')})()}});
+  }
+  try{await loadDeck()}catch(e){$('loading').textContent=e.message;return}
+  if(user)await pull();
+  $('loading').remove();
+  fillSelects();build();route();
+  afterCheckout();
+};
+boot();
+}
+</script>
+</body>
+</html>
